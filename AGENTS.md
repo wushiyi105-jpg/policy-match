@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-37-zhengce-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-37-policy-match-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m zhengce intake --input examples/zhengce-case.json`
-- Web：`uvicorn zhengce.iface.web:app`
+- CLI：`python -m policy_match intake --input examples/policy-match-case.json`
+- Web：`uvicorn policy_match.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

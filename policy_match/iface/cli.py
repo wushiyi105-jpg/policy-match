@@ -1,4 +1,4 @@
-"""Typer command line for zhengce."""
+"""Typer command line for policy_match."""
 from __future__ import annotations
 
 import json
@@ -8,8 +8,8 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from zhengce import __version__
-from zhengce.domain.engine import CaseValidationError, build_draft, load_case
+from policy_match import __version__
+from policy_match.domain.engine import CaseValidationError, build_draft, load_case
 
 app = typer.Typer(help="政策匹配：政策找人不漏项")
 console = Console()
@@ -36,8 +36,8 @@ def intake(
 @app.command()
 def doctor() -> None:
     """Report package and sample availability."""
-    sample = Path(__file__).resolve().parents[2] / "examples" / "zhengce-case.json"
-    console.print(f"package=zhengce version={__version__}")
+    sample = Path(__file__).resolve().parents[2] / "examples" / "policy-match-case.json"
+    console.print(f"package=policy_match version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
     if not sample.exists():
         raise typer.Exit(1)

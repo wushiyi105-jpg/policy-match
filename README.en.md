@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m zhengce intake --input examples/zhengce-case.json --out draft.json
-uvicorn zhengce.iface.web:app --reload
+python -m policy_match intake --input examples/policy-match-case.json --out draft.json
+uvicorn policy_match.iface.web:app --reload
 ```
 
 ## Author

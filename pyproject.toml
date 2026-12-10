@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "zhengce"
+name = "policy_match"
 version = "0.1.0"
 description = "政策匹配：政策找人不漏项"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-zhengce = "zhengce.iface.cli:app"
+policy_match = "policy_match.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["zhengce"]
+packages = ["policy_match"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["zhengce"]
+known-first-party = ["policy_match"]

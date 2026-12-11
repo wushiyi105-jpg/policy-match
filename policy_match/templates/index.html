@@ -3,35 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>政策匹配</title>
+  <title>{{ title }}</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f5f7fb; color: #172033; }
-    main { max-width: 820px; margin: 0 auto; padding: 48px 20px 64px; }
-    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); }
-    .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
-           padding: 6px 12px; font-size: 13px; }
-    h1 { margin: 16px 0 8px; font-size: 32px; }
-    p { line-height: 1.75; color: #46536a; }
-    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
-    .grid { display: grid; gap: 14px; margin-top: 24px; }
-    .item { border-top: 1px solid #e8edf5; padding-top: 14px; }
+    :root { --ink:#1c2430; --muted:#5d6b7c; --line:#dfe5ee; --bg:#f6f8fb; --ok:#1f7a4d; --warn:#a2661a; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:28px 32px 18px; background:#fff; border-bottom:1px solid var(--line); }
+    h1 { margin:0 0 6px; font-size:22px; }
+    .sub { color:var(--muted); font-size:13px; }
+    main { padding:24px 32px 40px; display:grid; gap:20px; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+    .card .k { color:var(--muted); font-size:12px; }
+    .card .v { font-size:26px; font-weight:600; margin-top:6px; }
+    section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+    h2 { margin:0 0 12px; font-size:15px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:500; background:#fafbfd; }
+    code { background:#eef2f8; padding:1px 5px; border-radius:4px; font-size:12px; }
+    .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:#eef2f8; color:var(--muted); }
+    .meta { display:flex; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:12px; margin-top:10px; }
   </style>
 </head>
 <body>
+<header>
+  <h1>{{ title }}</h1>
+  <div class="sub">{{ difference }}</div>
+  <div class="meta">
+    <span>核心任务：{{ model_task }}</span>
+    <span>正式产物：{{ artifact }}</span>
+    <span>口径：<code>{{ policy_version }}</code></span>
+    <span>门禁：{{ gate_total }} 项</span>
+  </div>
+</header>
 <main>
-  <section class="card">
-    <span class="tag">A · 原创骨架，模型路径待实现</span>
-    <h1>政策匹配</h1>
-    <p>政策找人不漏项。</p>
-    <div class="grid">
-      <div class="item"><strong>核心模型任务</strong><p>把用户情况映射到可申请政策及证据缺口</p></div>
-      <div class="item"><strong>正式产物</strong><p>政策材料匹配清单</p></div>
-      <div class="item"><strong>当前接口</strong>
-        <p><code>POST /intake</code> 输入案例 JSON，返回 <code>model_pending</code> 草稿；
-        CLI 使用 <code>python -m policy_match intake</code>。</p></div>
-    </div>
+  <div class="cards">
+    <div class="card"><div class="k">匹配报告</div><div class="v">{{ counts.total }}</div></div>
+    <div class="card"><div class="k">已确认</div><div class="v">{{ counts.confirmed }}</div></div>
+    <div class="card"><div class="k">累计门禁通过</div><div class="v">{{ counts.gates }}</div></div>
+  </div>
+  <section>
+    <h2>最近匹配清单</h2>
+    {% if recent %}
+    <table>
+      <thead>
+        <tr><th>报告</th><th>案例</th><th>政策</th><th>可申请</th><th>缺口</th><th>门禁</th><th>状态</th><th>更新时间</th></tr>
+      </thead>
+      <tbody>
+        {% for row in recent %}
+        <tr>
+          <td><a href="/page?report_id={{ row.report_id }}">{{ row.report_id }}</a></td>
+          <td>{{ row.title }}</td>
+          <td>{{ row.policy_count }}</td>
+          <td>{{ row.eligible_count }}</td>
+          <td>{{ row.gap_total }}</td>
+          <td>{{ row.gates_passed }}/{{ row.gates_total }}</td>
+          <td><span class="tag">{{ row.status }}</span></td>
+          <td>{{ row.updated_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="sub">还没有报告。先调用 <code>POST /reports</code> 或 CLI <code>policy_match run</code>。</p>
+    {% endif %}
   </section>
 </main>
 </body>

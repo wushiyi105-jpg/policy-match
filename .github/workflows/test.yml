@@ -15,18 +15,176 @@ jobs:
       matrix:
         python-version: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+
       - name: Install
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+
       - name: Lint
         run: ruff check .
+
+      - name: Compile
+        run: python -m compileall -q policy_match scripts tests
+
       - name: Test
         run: pytest -q --junitxml=junit.xml
+
+      - name: Synthetic evidence
+        run: python scripts/ci_evidence.py --out build
+
+      - name: Verify facts
+        run: |
+          python - <<'PY'
+          import json
+          data = json.load(open("build/draft.json", encoding="utf-8"))
+          counts = data["counts"]
+          assert counts == {
+              "policy_count": 4,
+              "eligible_count": 1,
+              "blocked_count": 1,
+              "not_started_count": 1,
+              "expired_count": 1,
+              "gap_total": 4,
+          }, counts
+          summary = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert summary["material_total"] == 10, summary["material_total"]
+          assert summary["anchors"] == [
+              "地区 浙江省杭州市西湖区",
+              "可申请 1 项",
+              "材料缺口 4 份",
+              "最近截止 2026-12-20",
+              "首选 灵活就业人员社会保险补贴",
+          ], summary["anchors"]
+          payload = data["payload"]
+          assert [item["policy_id"] for item in payload["matches"]] == [
+              "POL-01",
+              "POL-03",
+              "POL-04",
+              "POL-02",
+          ], [item["policy_id"] for item in payload["matches"]]
+          assert [item["status"] for item in payload["matches"]] == [
+              "eligible",
+              "blocked",
+              "not_started",
+              "expired",
+          ], [item["status"] for item in payload["matches"]]
+          assert [gap["material"] for gap in payload["evidence_gaps"]] == [
+              "就业创业证",
+              "收入证明",
+              "租赁合同",
+              "营业执照",
+          ], [gap["material"] for gap in payload["evidence_gaps"]]
+          print("facts ok", counts)
+          PY
+
+      - name: Verify determinism
+        run: |
+          python - <<'PY'
+          import json
+          summary = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert summary["deterministic"] is True
+          assert summary["gates"] == {"passed": 36, "total": 36}, summary["gates"]
+          assert summary["confirm_status"] == "confirmed"
+          print("determinism ok", summary["gates"])
+          PY
+
+      - name: Verify gates
+        run: |
+          python - <<'PY'
+          import json
+          summary = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          assert summary["report_bytes"] > 10000, summary["report_bytes"]
+          assert summary["package_bytes"] > 2500, summary["package_bytes"]
+          draft = json.load(open("build/draft.json", encoding="utf-8"))
+          assert all(item["passed"] for item in draft["gates"]), [item for item in draft["gates"] if not item["passed"]]
+          assert len(draft["gates"]) == 36
+          assert draft["report_id"].startswith("PML-")
+          print("gates ok", summary["report_bytes"], summary["package_bytes"])
+          PY
+
+      - name: Verify failure modes
+        run: |
+          python - <<'PY'
+          import json
+          summary = json.load(open("build/ci-summary.json", encoding="utf-8"))
+          failed = summary["gate_failure"]
+          assert "G2-3" in failed, failed
+          assert "G1-2" in failed, failed
+          assert summary["missing_config"] == "ModelConfigError", summary["missing_config"]
+          print("failure modes ok", failed)
+          PY
+
+      - name: Verify report sections
+        run: |
+          python - <<'PY'
+          sheet = open("build/sheet.md", encoding="utf-8").read()
+          for index, name in enumerate(
+              [
+                  "1 匹配结论",
+                  "2 申请人与材料基线",
+                  "3 政策资格判定",
+                  "4 逐条政策说明",
+                  "5 证据缺口清单",
+                  "6 行动计划",
+                  "7 风险提示",
+                  "8 校验与门禁",
+              ],
+              start=1,
+          ):
+              assert f"## {name}" in sheet, name
+          assert "PML-POL-2026.1" in sheet
+          assert sheet.count("| P-") == 4, sheet.count("| P-")
+          assert sheet.count("| G-") == 4, sheet.count("| G-")
+          print("sections ok")
+          PY
+
+      - name: Verify package blocks
+        run: |
+          python - <<'PY'
+          package = open("build/package.txt", encoding="utf-8").read()
+          assert package.startswith("package: ")
+          assert package.count("## P-") == 4
+          assert "counts: policies=4 eligible=1 blocked=1 not_started=1 expired=1 gaps=4 materials=10" in package
+          assert "status: eligible / 可申请" in package
+          assert "status: expired / 已过受理期" in package
+          print("package ok")
+          PY
+
+      - name: Verify evidence files
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("build/evidence")
+          for name in ("report.md", "package.txt", "summary.json"):
+              assert (root / name).stat().st_size > 0, name
+          payload = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+          assert payload["gates"]["passed"] == 36
+          assert payload["counts"]["gap_total"] == 4
+          assert len(payload["report_sha256"]) == 64
+          print("evidence ok", payload["report_id"])
+          PY
+
+      - name: Verify CLI exit codes
+        run: |
+          python -m policy_match intake -i examples/policy-match-case.json -o build/cli-draft.json
+          python -m policy_match doctor
+          python - <<'PY'
+          import json
+          draft = json.load(open("build/cli-draft.json", encoding="utf-8"))
+          assert draft["status"] == "model_pending"
+          assert draft["hard_fact_summary"]["counts"]["gap_total"] == 4
+          print("cli draft ok")
+          PY
+
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4
@@ -34,3 +192,41 @@ jobs:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
           if-no-files-found: warn
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: build/evidence
+          if-no-files-found: warn
+
+      - name: Upload sheet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheet-${{ matrix.python-version }}
+          path: |
+            build/sheet.md
+            build/package.txt
+            build/ci-summary.json
+          if-no-files-found: warn
+
+      - name: Write summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          target = os.environ.get("GITHUB_STEP_SUMMARY")
+          source = Path("build/ci-summary.json")
+          if target and source.exists():
+              summary = json.loads(source.read_text(encoding="utf-8"))
+              lines = ["### policy-match", "", "| 项目 | 值 |", "| --- | --- |"]
+              for key in ("report_id", "gates", "report_bytes", "package_bytes", "deterministic", "missing_config"):
+                  lines.append(f"| {key} | {summary.get(key)} |")
+              with open(target, "a", encoding="utf-8") as handle:
+                  handle.write("\n".join(lines) + "\n")
+          PY

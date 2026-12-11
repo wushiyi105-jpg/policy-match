@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <style>
+    :root { --ink:#1c2430; --muted:#5d6b7c; --line:#dfe5ee; --bg:#f6f8fb; --ok:#1f7a4d; --warn:#a2661a; --bad:#a33232; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:26px 32px 16px; background:#fff; border-bottom:1px solid var(--line); }
+    h1 { margin:0 0 6px; font-size:20px; }
+    .sub { color:var(--muted); font-size:13px; }
+    main { padding:22px 32px 40px; display:grid; gap:18px; }
+    section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+    h2 { margin:0 0 12px; font-size:15px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:500; background:#fafbfd; }
+    .ok { color:var(--ok); font-weight:600; }
+    .warn { color:var(--warn); font-weight:600; }
+    .bad { color:var(--bad); font-weight:600; }
+    .meta { display:flex; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:12px; margin-top:8px; }
+    ul { margin:6px 0 0; padding-left:20px; font-size:13px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>{{ title }}{% if record %} · {{ record.title }}{% endif %}</h1>
+  {% if record %}
+  <div class="sub">案例 {{ record.case_id }}；状态 {{ record.status }}；版本 {{ record.version }}；门禁 {{ record.gates_passed }}/{{ record.gates_total }}</div>
+  <div class="meta">
+    <span>政策口径 {{ policy_version }}</span>
+    <span>检查项 {{ check_total }}</span>
+    <span>更新时间 {{ record.updated_at }}</span>
+  </div>
+  {% else %}
+  <div class="sub">暂无报告，先运行一次匹配。</div>
+  {% endif %}
+</header>
+<main>
+{% if record %}
+  {% set facts = record.facts %}
+  {% set payload = record.payload %}
+  <section>
+    <h2>匹配结论</h2>
+    <p>{{ payload.summary }}</p>
+    <table>
+      <thead><tr><th>政策总数</th><th>可申请</th><th>条件未满足</th><th>未开始受理</th><th>已过受理期</th><th>证据缺口</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>{{ facts.counts.policy_count }}</td>
+          <td class="ok">{{ facts.counts.eligible_count }}</td>
+          <td class="warn">{{ facts.counts.blocked_count }}</td>
+          <td>{{ facts.counts.not_started_count }}</td>
+          <td class="bad">{{ facts.counts.expired_count }}</td>
+          <td class="warn">{{ facts.counts.gap_total }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>政策资格判定</h2>
+    <table>
+      <thead><tr><th>编号</th><th>政策</th><th>受理期</th><th>结论</th><th>已满足</th><th>未满足</th><th>缺口</th><th>截止日</th></tr></thead>
+      <tbody>
+        {% for item in facts.policies %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ item.policy_id }} {{ item.name }}<br><span class="sub">{{ item.authority }}</span></td>
+          <td>{{ item.effective_from }}~{{ item.effective_to }}<br><span class="sub">{{ item.window_label }}</span></td>
+          <td class="{% if item.status == 'eligible' %}ok{% elif item.status == 'blocked' %}{% elif item.status == 'expired' %}bad{% endif %}">{{ item.status_label }}</td>
+          <td>{{ item.met | join('、') or '-' }}</td>
+          <td>{{ item.unmet | join('、') or '-' }}</td>
+          <td>{{ item.gap_materials | join('、') or '-' }}</td>
+          <td>{{ item.deadline }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>证据缺口与补正</h2>
+    <table>
+      <thead><tr><th>缺口</th><th>政策</th><th>材料</th><th>成因</th><th>补正方式</th><th>补齐截止</th></tr></thead>
+      <tbody>
+        {% for gap in payload.evidence_gaps %}
+        <tr>
+          <td>G-{{ "%02d" % loop.index }}</td>
+          <td>{{ gap.policy_id }}</td>
+          <td>{{ gap.material }}</td>
+          <td>{{ gap.why }}</td>
+          <td>{{ gap.how }}</td>
+          <td>{{ gap.due }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>行动计划</h2>
+    <ul>
+      {% for step in payload.action_plan %}
+      <li>第 {{ step.step_no }} 步（{{ step.policy_id }}）：{{ step.action }}；截止 {{ step.deadline }}；渠道 {{ step.channel }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h2>匹配理由</h2>
+    <ul>
+      {% for match in payload.matches %}
+      <li><strong>{{ match.policy_id }}</strong>（{{ match.status }}）：{{ match.reason }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h2>门禁结果</h2>
+    <table>
+      <thead><tr><th>门禁</th><th>结果</th><th>备注</th></tr></thead>
+      <tbody>
+        {% for gate in record.gates %}
+        <tr>
+          <td>{{ gate.gate }}</td>
+          <td class="{% if gate.passed %}ok{% else %}bad{% endif %}">{{ '通过' if gate.passed else '未通过' }}</td>
+          <td>{{ gate.note }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+</main>
+</body>
+</html>

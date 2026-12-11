@@ -1,39 +1,184 @@
 {
-  "case_id": "policy-match-synthetic-001",
-  "title": "政策匹配",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
-  "facts": {
-    "synthetic": true,
-    "scenario": "合成样例：政策匹配；仅用于建仓与契约测试，不代表真实业务记录",
-    "applicant": {
-      "region": "示例地区",
-      "status": "合成条件"
-    },
-    "policy_refs": [
-      {
-        "name": "合成政策",
-        "version": "2026-12-10"
-      }
-    ],
-    "petition": {
-      "matter": "合成事项",
-      "history": []
-    },
-    "invoice": {
-      "number": "SYN-INV-001",
-      "amount": 320.0,
-      "currency": "CNY"
-    },
-    "matter": "合成办理事项"
+  "case_id": "policy-match-hz-2026-001",
+  "title": "灵活就业与住房补贴政策匹配",
+  "context": "合成样例：用一位灵活就业申请人的画像核对四条杭州政策，验证资格判定与证据缺口由程序先算、模型只做说明。全部数据为虚构，可公开。",
+  "as_of": "2026-12-11",
+  "applicant": {
+    "name": "合成申请人",
+    "region": "浙江省杭州市西湖区",
+    "region_code": "330106",
+    "age": 34,
+    "household": "本地城镇户籍",
+    "employment": "灵活就业",
+    "monthly_income": 4200,
+    "insured_months": 14,
+    "family_size": 3,
+    "is_graduate": false
   },
-  "sources": [
+  "documents": [
     {
-      "name": "政策匹配合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "doc_id": "DOC-01",
+      "name": "居民身份证",
+      "issuer": "杭州市公安局",
+      "status": "provided",
+      "issued_at": "2025-03-01",
+      "expires_at": "2035-03-01"
+    },
+    {
+      "doc_id": "DOC-02",
+      "name": "就业创业证",
+      "issuer": "西湖区人力资源和社会保障局",
+      "status": "missing"
+    },
+    {
+      "doc_id": "DOC-03",
+      "name": "社保缴费记录",
+      "issuer": "杭州市社会保险管理服务中心",
+      "status": "provided",
+      "issued_at": "2026-11-30",
+      "expires_at": "2026-12-31"
+    },
+    {
+      "doc_id": "DOC-04",
+      "name": "毕业证书",
+      "issuer": "示例高校",
+      "status": "provided",
+      "issued_at": "2015-06-30"
+    },
+    {
+      "doc_id": "DOC-05",
+      "name": "收入证明",
+      "issuer": "申请人所在社区",
+      "status": "missing"
+    },
+    {
+      "doc_id": "DOC-06",
+      "name": "租赁合同",
+      "issuer": "出租方",
+      "status": "provided",
+      "issued_at": "2025-10-01",
+      "expires_at": "2026-09-30"
+    },
+    {
+      "doc_id": "DOC-07",
+      "name": "营业执照",
+      "issuer": "西湖区市场监督管理局",
+      "status": "missing"
     }
   ],
-  "user_preferences": [
-    "待阶段 B 由用户输入补充"
+  "policies": [
+    {
+      "policy_id": "POL-01",
+      "name": "灵活就业人员社会保险补贴",
+      "level": "市级",
+      "authority": "杭州市人力资源和社会保障局",
+      "version": "2026-03",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "benefit": "按实际缴费额的 60% 补贴，年补贴上限 3600 元",
+      "benefit_value": 3600,
+      "quota": "每人每年一次",
+      "channel": "浙江政务服务网（浙里办）或街道便民服务中心",
+      "deadline": "2026-12-20",
+      "conditions": [
+        {"field": "region_code", "op": "in", "value": ["330106"], "label": "户籍或参保地在西湖区"},
+        {"field": "employment", "op": "eq", "value": "灵活就业", "label": "已登记为灵活就业人员"},
+        {"field": "insured_months", "op": "gte", "value": 12, "label": "连续缴纳社保满 12 个月"},
+        {"field": "monthly_income", "op": "lte", "value": 6000, "label": "月收入不高于 6000 元"}
+      ],
+      "required_materials": [
+        {"material": "居民身份证", "doc_id": "DOC-01"},
+        {"material": "就业创业证", "doc_id": "DOC-02"},
+        {"material": "社保缴费记录", "doc_id": "DOC-03"}
+      ]
+    },
+    {
+      "policy_id": "POL-02",
+      "name": "高校毕业生就业见习补贴",
+      "level": "市级",
+      "authority": "杭州市人才管理服务中心",
+      "version": "2026-01",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-06-30",
+      "benefit": "按见习期每人每月 1500 元补贴",
+      "benefit_value": 1500,
+      "quota": "见习期最长 6 个月",
+      "channel": "杭州市人才管理服务中心窗口",
+      "deadline": "2026-06-25",
+      "conditions": [
+        {"field": "is_graduate", "op": "eq", "value": true, "label": "属于毕业两年内高校毕业生"},
+        {"field": "age", "op": "between", "value": [20, 30], "label": "年龄在 20 至 30 周岁之间"}
+      ],
+      "required_materials": [
+        {"material": "居民身份证", "doc_id": "DOC-01"},
+        {"material": "毕业证书", "doc_id": "DOC-04"}
+      ]
+    },
+    {
+      "policy_id": "POL-03",
+      "name": "低收入家庭住房租赁补贴",
+      "level": "区级",
+      "authority": "西湖区住房保障和房产管理中心",
+      "version": "2025-11",
+      "effective_from": "2026-01-01",
+      "effective_to": "2026-12-31",
+      "benefit": "按租赁合同月租金的 40% 补贴，每月最高 2400 元",
+      "benefit_value": 2400,
+      "quota": "按季度核发",
+      "channel": "西湖区住房保障中心窗口",
+      "deadline": "2026-12-25",
+      "conditions": [
+        {"field": "region_code", "op": "in", "value": ["330106"], "label": "租住地在西湖区"},
+        {"field": "monthly_income", "op": "lte", "value": 3000, "label": "家庭月收入不高于 3000 元"},
+        {"field": "family_size", "op": "gte", "value": 2, "label": "家庭人数不少于 2 人"}
+      ],
+      "required_materials": [
+        {"material": "居民身份证", "doc_id": "DOC-01"},
+        {"material": "收入证明", "doc_id": "DOC-05"},
+        {"material": "租赁合同", "doc_id": "DOC-06"}
+      ]
+    },
+    {
+      "policy_id": "POL-04",
+      "name": "创业担保贷款贴息",
+      "level": "市级",
+      "authority": "杭州市创业指导中心",
+      "version": "2026-05",
+      "effective_from": "2027-01-01",
+      "effective_to": "2027-12-31",
+      "benefit": "贷款利息 50% 贴息，单笔最高 5000 元",
+      "benefit_value": 5000,
+      "quota": "单笔贷款限贴息一次",
+      "channel": "杭州市创业指导中心",
+      "deadline": "2027-03-31",
+      "conditions": [
+        {"field": "region_code", "op": "in", "value": ["330106"], "label": "经营场所在西湖区"},
+        {"field": "employment", "op": "eq", "value": "个体工商户或初创企业主", "label": "已登记为个体工商户或初创企业主"}
+      ],
+      "required_materials": [
+        {"material": "居民身份证", "doc_id": "DOC-01"},
+        {"material": "营业执照", "doc_id": "DOC-07"}
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "SRC-01",
+      "name": "杭州市灵活就业人员社会保险补贴实施细则",
+      "version": "2026-03",
+      "url": "https://example.invalid/hz/rsj/2026-03"
+    },
+    {
+      "source_id": "SRC-02",
+      "name": "西湖区低收入家庭住房租赁补贴办法",
+      "version": "2025-11",
+      "url": "https://example.invalid/hz/zfbz/2025-11"
+    },
+    {
+      "source_id": "SRC-03",
+      "name": "杭州市创业担保贷款贴息管理办法",
+      "version": "2026-05",
+      "url": "https://example.invalid/hz/cyzd/2026-05"
+    }
   ]
 }

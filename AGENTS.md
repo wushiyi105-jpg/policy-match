@@ -10,8 +10,9 @@
 
 ## 工程入口
 
-- CLI：`python -m policy_match intake --input examples/policy-match-case.json`
+- CLI：`python -m policy_match intake --input examples/policy-match-case.json`（另有 run/show/export/revise/confirm/history/doctor）
 - Web：`uvicorn policy_match.iface.web:app`
+- 合成证据：`python scripts/ci_evidence.py --out build`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

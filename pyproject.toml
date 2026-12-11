@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "policy_match"
-version = "0.1.0"
+version = "0.2.0"
 description = "政策匹配：政策找人不漏项"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -1,68 +1,101 @@
-"""Stage-A contract tests for policy_match."""
+"""Input contract tests."""
 from __future__ import annotations
 
+import copy
 import json
-from pathlib import Path
-from typing import Any
 
-from fastapi.testclient import TestClient
-from typer.testing import CliRunner
+import pytest
 
-from policy_match.domain.engine import CaseValidationError, build_draft, canonical_digest
-from policy_match.iface.cli import app
-from policy_match.iface.web import app as web_app
-
-ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PATH = ROOT / "examples" / "policy-match-case.json"
-runner = CliRunner()
-client = TestClient(web_app)
+from policy_match.domain import engine, spec
+from policy_match.domain.facts import (
+    CaseValidationError,
+    canonical_digest,
+    compute_facts,
+    load_case,
+    validate_case,
+)
+from tests.conftest import SAMPLE
 
 
-def sample() -> dict[str, Any]:
-    return json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+def test_sample_case_loads_from_disk(sample_case: dict) -> None:
+    loaded = load_case(SAMPLE)
+    assert loaded["case_id"] == sample_case["case_id"]
+    assert isinstance(loaded, dict)
 
 
-def test_sample_is_synthetic_and_complete() -> None:
-    case = sample()
-    assert case["case_id"] == "policy-match-synthetic-001"
-    assert case["facts"]["synthetic"] is True
-    assert case["sources"]
+def test_case_root_must_be_object(tmp_path) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+    with pytest.raises(CaseValidationError):
+        load_case(path)
 
 
-def test_draft_is_model_pending_and_keeps_source_refs() -> None:
-    draft = build_draft(sample())
+def test_missing_required_field(case: dict) -> None:
+    case.pop("policies")
+    with pytest.raises(CaseValidationError, match="missing field"):
+        validate_case(case)
+
+
+def test_blank_title_rejected(case: dict) -> None:
+    case["title"] = "   "
+    with pytest.raises(CaseValidationError, match="title"):
+        validate_case(case)
+
+
+def test_as_of_must_be_iso_date(case: dict) -> None:
+    case["as_of"] = "2026/12/11"
+    with pytest.raises(CaseValidationError, match="as_of"):
+        validate_case(case)
+
+
+def test_unknown_condition_operator(case: dict) -> None:
+    case["policies"][0]["conditions"][0]["op"] = "equals"
+    with pytest.raises(CaseValidationError, match="op must be one of"):
+        validate_case(case)
+
+
+def test_condition_label_required(case: dict) -> None:
+    case["policies"][0]["conditions"][0]["label"] = ""
+    with pytest.raises(CaseValidationError, match="label"):
+        validate_case(case)
+
+
+def test_document_status_restricted(case: dict) -> None:
+    case["documents"][0]["status"] = "pending"
+    with pytest.raises(CaseValidationError, match="status must be provided or missing"):
+        validate_case(case)
+
+
+def test_sources_must_be_present_and_bounded(case: dict) -> None:
+    empty = copy.deepcopy(case)
+    empty["sources"] = []
+    with pytest.raises(CaseValidationError, match="sources"):
+        validate_case(empty)
+    many = copy.deepcopy(case)
+    many["sources"] = [{"source_id": f"SRC-{i}", "name": "n", "version": "v"} for i in range(7)]
+    with pytest.raises(CaseValidationError, match="must not exceed"):
+        validate_case(many)
+
+
+def test_digest_is_stable_and_sensitive(case: dict) -> None:
+    first = canonical_digest(case)
+    assert first == canonical_digest(copy.deepcopy(case))
+    case["applicant"]["age"] = 35
+    assert canonical_digest(case) != first
+
+
+def test_build_draft_reports_hard_facts(case: dict) -> None:
+    draft = engine.build_draft(case)
     assert draft["status"] == "model_pending"
-    assert draft["artifact_kind"] == "政策材料匹配清单"
-    assert draft["source_refs"]
-    assert len(draft["input_sha256"]) == 64
+    assert draft["policy_version"] == spec.POLICY_VERSION
+    assert draft["hard_fact_summary"]["counts"]["policy_count"] == 4
+    assert len(draft["policy_ids"]) == 4
+    assert len(draft["hard_fact_summary"]["anchors"]) == 5
 
 
-def test_missing_sources_is_rejected() -> None:
-    case = sample()
-    case["sources"] = []
-    try:
-        build_draft(case)
-    except CaseValidationError as exc:
-        assert "sources" in str(exc)
-    else:
-        raise AssertionError("empty sources must be rejected")
-
-
-def test_digest_is_stable() -> None:
-    case = sample()
-    assert canonical_digest(case) == canonical_digest(sample())
-
-
-def test_cli_writes_draft(tmp_path: Path) -> None:
-    out = tmp_path / "draft.json"
-    result = runner.invoke(app, ["intake", "--input", str(SAMPLE_PATH), "--out", str(out)])
-    assert result.exit_code == 0, result.output
-    assert json.loads(out.read_text(encoding="utf-8"))["status"] == "model_pending"
-
-
-def test_web_intake_rejects_empty_sources() -> None:
-    case = sample()
-    case["sources"] = []
-    response = client.post("/intake", json=case)
-    assert response.status_code == 422
-    assert "sources" in response.json()["detail"]
+def test_report_id_shape(case: dict) -> None:
+    facts = compute_facts(case)
+    report_id = engine.make_report_id(case, facts)
+    assert report_id.startswith(spec.REPORT_PREFIX)
+    assert len(report_id) == len(spec.REPORT_PREFIX) + 12
+    assert report_id[len(spec.REPORT_PREFIX) :].isalnum()
